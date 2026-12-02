@@ -1,6 +1,7 @@
 import re
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from email_validator import EmailNotValidError, validate_email
 from pydantic import BaseModel, Field, field_serializer, field_validator
@@ -137,6 +138,9 @@ class GastoSaida(BaseModel):
     vencimento: date | None = None
     conta_id: int | None = None
     cartao_id: int | None = None
+
+    origem: Literal["manual", "importado", "recorrente"] = "manual"
+    recorrencia_id: int | None = None
 
     @field_serializer("valor")
     def serializar_valor(self, valor: Decimal) -> str:

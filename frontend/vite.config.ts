@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      allowedHosts: ['frontend'],
       proxy: {
         '/api': { target, changeOrigin: true, rewrite: (path) => path.replace(/^\/api/, '') },
         '/health': target,

@@ -43,5 +43,33 @@ services:
     depends_on:
       - backend
 
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/ops/backup.sh"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-cgp}
+      PGUSER: ${POSTGRES_USER:-cgp}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-cgp_local}
+    volumes:
+      - ./ops/backup.sh:/ops/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+  monitor:
+    image: python:3.12-slim
+    restart: unless-stopped
+    command: ["python", "/ops/monitor.py"]
+    environment:
+      MONITOR_URL: ${MONITOR_URL:-http://frontend:5173/health}
+    volumes:
+      - ./ops/monitor.py:/ops/monitor.py:ro
+      - monitor_data:/data
+
 volumes:
   postgres_data:
+  backups:
+  monitor_data:

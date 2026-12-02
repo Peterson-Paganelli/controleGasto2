@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -7,9 +8,15 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.auth import bearer, criar_token, encerrar_sessao, usuario_autenticado
-from app.database import connect, migrate
+from app.database import conexao_operacao as connect
+from app.database import migrate, pool_api
 from app.gastos import router as gastos_router
 from app.financeiro import router as financeiro_router
+from app.importacoes import router as importacoes_router
+from app.prazos import router as prazos_router
+from app.recorrencias import router as recorrencias_router
+from app.resumo import router as resumo_router
+from app.rotinas import rotinas_periodicas
 from app.schemas import CadastroEntrada, LoginEntrada, TokenSaida, UsuarioSaida
 from app.senhas import gerar_hash, verificar_senha
 
@@ -24,12 +31,23 @@ CAMPOS_UNICOS = {
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     migrate()
-    yield
+    with pool_api():
+        rotinas = asyncio.create_task(rotinas_periodicas())
+        try:
+            yield
+        finally:
+            rotinas.cancel()
+            with suppress(asyncio.CancelledError):
+                await rotinas
 
 
 app = FastAPI(title="CGP API", lifespan=lifespan)
+app.include_router(importacoes_router)
 app.include_router(gastos_router)
 app.include_router(financeiro_router)
+app.include_router(recorrencias_router)
+app.include_router(resumo_router)
+app.include_router(prazos_router)
 
 
 @app.exception_handler(RequestValidationError)

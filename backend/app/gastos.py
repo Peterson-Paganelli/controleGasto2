@@ -13,10 +13,10 @@ Recurso usado nesta sprint para provar o isolamento de dados por usuário:
 from contextlib import contextmanager
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from app.auth import usuario_autenticado
-from app.database import connect
+from app.database import conexao_operacao as connect
 from app.schemas import GastoEntrada, GastoSaida, UsuarioSaida
 from app.vinculos import validar_vinculos
 
@@ -25,7 +25,7 @@ router = APIRouter(
     prefix="/gastos", tags=["gastos"], dependencies=[Depends(usuario_autenticado)]
 )
 
-COLUNAS = "id_gastos, valor, data_tabela, descricao, categoria, vencimento, conta_id, cartao_id"
+COLUNAS = "id_gastos, valor, data_tabela, descricao, categoria, vencimento, conta_id, cartao_id, origem, recorrencia_id"
 ID_GASTO = Path(ge=1, le=2_147_483_647)
 
 
@@ -38,9 +38,15 @@ def _banco():
         raise HTTPException(status_code=503, detail="Banco indisponível") from error
 
 
+def bloquear_alteracoes(conexao: psycopg.Connection, usuario_id: int) -> None:
+    # Serializa a deduplicação da importação com alterações nos gastos do mesmo usuário.
+    conexao.execute("SELECT pg_advisory_xact_lock(20261201, %s)", (usuario_id,))
+
+
 def _saida(linha: tuple) -> GastoSaida:
     return GastoSaida(id=linha[0], valor=linha[1], data=linha[2], descricao=linha[3],
-                     categoria=linha[4], vencimento=linha[5], conta_id=linha[6], cartao_id=linha[7])
+                     categoria=linha[4], vencimento=linha[5], conta_id=linha[6], cartao_id=linha[7],
+                     origem=linha[8], recorrencia_id=linha[9])
 
 
 def _nao_encontrado() -> HTTPException:
@@ -48,12 +54,16 @@ def _nao_encontrado() -> HTTPException:
 
 
 @router.get("", response_model=list[GastoSaida])
-def listar(usuario: UsuarioSaida = Depends(usuario_autenticado)) -> list[GastoSaida]:
+def listar(
+    usuario: UsuarioSaida = Depends(usuario_autenticado),
+    limite: int | None = Query(default=None, ge=1, le=100),
+    deslocamento: int = Query(default=0, ge=0, le=2_147_483_647),
+) -> list[GastoSaida]:
     with _banco() as conexao:
         linhas = conexao.execute(
             f"SELECT {COLUNAS} FROM public.tabela_gastos WHERE id_dadospessoal = %s "
-            "ORDER BY data_tabela DESC, id_gastos DESC",
-            (usuario.id,),
+            "ORDER BY data_tabela DESC, id_gastos DESC LIMIT %s OFFSET %s",
+            (usuario.id, limite, deslocamento),
         ).fetchall()
     return [_saida(linha) for linha in linhas]
 
@@ -63,6 +73,7 @@ def criar(
     dados: GastoEntrada, usuario: UsuarioSaida = Depends(usuario_autenticado)
 ) -> GastoSaida:
     with _banco() as conexao:
+        bloquear_alteracoes(conexao, usuario.id)
         validar_vinculos(conexao, usuario.id, dados.conta_id, dados.cartao_id)
         linha = conexao.execute(
             "INSERT INTO public.tabela_gastos (id_dadospessoal, valor, data_tabela, descricao, categoria, vencimento, conta_id, cartao_id) "
@@ -94,6 +105,7 @@ def alterar(
     usuario: UsuarioSaida = Depends(usuario_autenticado),
 ) -> GastoSaida:
     with _banco() as conexao:
+        bloquear_alteracoes(conexao, usuario.id)
         existe = conexao.execute(
             "SELECT id_gastos FROM public.tabela_gastos WHERE id_gastos = %s AND id_dadospessoal = %s",
             (id_gasto, usuario.id),
@@ -118,6 +130,7 @@ def excluir(
     id_gasto: int = ID_GASTO, usuario: UsuarioSaida = Depends(usuario_autenticado)
 ) -> None:
     with _banco() as conexao:
+        bloquear_alteracoes(conexao, usuario.id)
         linha = conexao.execute(
             "DELETE FROM public.tabela_gastos "
             "WHERE id_gastos = %s AND id_dadospessoal = %s RETURNING id_gastos",

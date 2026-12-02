@@ -7,7 +7,7 @@ import psycopg
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.database import connect
+from app.database import conexao_operacao as connect
 from app.schemas import UsuarioSaida
 
 # Sem configuração, os tokens deixam de valer ao reiniciar a API.

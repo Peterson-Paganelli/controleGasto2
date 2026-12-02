@@ -25,6 +25,9 @@ export async function api<T>(rota: string, opcoes: RequestInit = {}): Promise<T>
   if (resposta.status === 401) {
     throw new ErroApi(rota === '/login' ? 'E-mail ou senha inválidos.' : 'Sua sessão expirou. Entre novamente.', 401)
   }
+  if (resposta.status === 413) {
+    throw new Error('O arquivo deve ter no máximo 5 MB.')
+  }
   if (resposta.status === 409 || resposta.status === 422) {
     // A API retorna apenas campo e mensagem, sem os dados enviados.
     const mensagens = Array.isArray(corpo?.detail)

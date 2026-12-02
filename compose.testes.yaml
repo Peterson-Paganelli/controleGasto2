@@ -16,12 +16,13 @@ services:
   backend:
     build: ./backend
     environment:
+      JWT_SECRET: ${JWT_SECRET_TESTES:-}
       POSTGRES_HOST: db
       POSTGRES_DB: cgp_test
       POSTGRES_USER: cgp
       POSTGRES_PASSWORD: cgp_local_test
     ports:
-      - "127.0.0.1:58000:8000"
+      - "127.0.0.1:${CGP_TEST_API_PORT:-58000}:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -31,6 +32,6 @@ services:
     environment:
       API_URL: http://backend:8000
     ports:
-      - "127.0.0.1:55173:5173"
+      - "127.0.0.1:${CGP_TEST_FRONTEND_PORT:-55173}:5173"
     depends_on:
       - backend

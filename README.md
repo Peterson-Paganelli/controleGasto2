@@ -275,4 +275,105 @@ Os testes HTTP de login usam banco simulado e podem rodar sem PostgreSQL:
 `python -m unittest discover -s tests -p test_login.py -v` (dentro de `backend/`,
 com as dependências de `requirements.txt` instaladas).
 
-As tarefas estão em [KANBAN_SPRINT_1.md](KANBAN_SPRINT_1.md) e no [quadro Trello](https://trello.com/b/EQFx2d39/controle-de-gasto-pessoal-cgp).
+## Entrega das sprints 2 a 4
+
+| Cartão | Entrega e validação |
+| --- | --- |
+| S2-05 | Cadastro e consulta de despesas recorrentes. O lançamento mantém a regra de origem, o valor e a categoria. O vencimento usa o último dia quando o mês é mais curto. |
+| S2-06 | Integração de entradas, gastos, contas, cartões e recorrências com validação de vínculos, isolamento e autenticação. |
+| S3-01 | Importação de CSV e OFX até 5 MiB, com validação do lote antes de gravar e deduplicação por usuário. |
+| S3-02 | Saldo mensal pela data do lançamento, com totais monetários exatos e atualização após mudanças. |
+| S3-03 | Gráficos de gastos por categoria e de entradas e gastos em 12 meses, com estados vazios e erros. |
+| S3-04 | Consultas autenticadas contra uma base de 10 mil gastos por usuário. |
+| S3-05 | Medição da importação de arquivos CSV e OFX no limite de tamanho. |
+| S3-06 | Fluxo de importação, saldo e gráficos validado em 360 px e desktop. |
+| S4-01 | Agenda mensal pela data de vencimento, incluindo projeções das recorrências. |
+| S4-02 | Avisos no aplicativo, processados a cada minuto e exibidos na área autenticada. |
+| S4-03 | Antecedência salva por usuário, em dias inteiros, com padrão e mínimo de 3 dias. |
+| S4-04 | Monitor de disponibilidade com amostragem a cada minuto e meta mensal de 95%. |
+| S4-05 | Teste de carga de consultas simultâneas com 100 sessões autenticadas. |
+| S4-06 | Backup automático a cada 24 horas e restauração conferida em banco de teste. |
+| S4-07 | Testes de ajuste de antecedência, virada de ano, reprogramação, isolamento e idempotência. |
+| S4-08 | Regressão das quatro sprints e instruções de execução e operação. |
+
+As listas de lançamentos são paginadas e ordenadas por data. O CSV aceita cabeçalho com data, descrição
+e valor, separador vírgula, ponto e vírgula ou tabulação e datas em AAAA-MM-DD ou DD/MM/AAAA.
+O importador pula linhas que correspondam a um gasto manual do mesmo usuário, na mesma data e com o mesmo valor.
+No OFX, débitos entram como gastos e créditos são contabilizados como ignorados.
+Consulte a [especificação bancária OFX](https://financialdataexchange.org/wp-content/uploads/2025/12/OFX-Banking-Specification-v2.3.pdf).
+
+A data de disparo do aviso é calculada a partir do vencimento no fuso de Brasília. A rotina automática aplica
+a preferência aos avisos pendentes, atualiza o agendamento ao mudar o vencimento e evita repetir o aviso
+já processado para o mesmo gasto e vencimento. A agenda usa o valor gravado quando já existe um lançamento.
+
+### Testes e desempenho
+
+O Compose de testes usa um banco separado. No exemplo abaixo, a chave é gerada para a execução local.
+
+```sh
+export JWT_SECRET_TESTES="$(openssl rand -hex 32)"
+docker compose -f compose.testes.yaml up -d --build
+docker compose -f compose.testes.yaml exec backend python -m unittest discover -s tests -v
+docker compose -f compose.testes.yaml exec backend python -m tests.medir_desempenho --url http://127.0.0.1:8000
+
+cd frontend
+npm ci
+npx playwright install chromium
+npm test
+npm run test:e2e
+```
+
+Use Node 22.22 ou mais recente. O teste de carga valida conteúdo, isolamento e latência máxima.
+Ele cria dados temporários no banco de teste e verifica arquivos de exatamente 5.242.880 bytes.
+O navegador usa por padrão `http://127.0.0.1:55173`. Se a porta estiver ocupada, configure
+`CGP_TEST_FRONTEND_PORT` no Compose e passe a URL correspondente em `E2E_BASE_URL`.
+A porta da API de teste pode ser ajustada com `CGP_TEST_API_PORT`.
+
+### Evidências da validação local
+
+Executado em 1 de dezembro de 2026 no Windows 10, Intel Core i5-11400F,
+Python 3.12.16 e PostgreSQL 17.5. Passaram 64 testes no backend, 8 testes da API do
+frontend e 6 testes Playwright em 360 px e 1.440 px.
+
+| Validação | Volume | Resultado |
+| --- | --- | ---: |
+| Consulta integral de gastos | 10.000 registros | 0,2202 s |
+| Gastos paginados | 100 sessões simultâneas, 10.000 gastos por usuário | até 0,7384 s |
+| Entradas paginadas | 100 sessões simultâneas, 10.000 gastos por usuário | até 0,7388 s |
+| Resumo financeiro | 100 sessões simultâneas, 10.000 gastos por usuário | até 1,0192 s |
+| Importação CSV | 5 MiB, 28.096 registros | 1,7725 s |
+| Importação OFX | 5 MiB, 22.548 registros | 1,3976 s |
+
+### Monitoramento
+
+`docker compose up --build -d` inicia o monitor. Ele consulta `/health` pelo frontend e registra o
+resultado em SQLite no volume `monitor_data`. Em implantação, `MONITOR_URL` pode apontar para o
+endpoint exposto do ambiente. O relatório divide os minutos disponíveis pelos minutos observados no
+fuso de Brasília. Respostas inválidas, manutenção e amostras ausentes contam como indisponibilidade.
+
+```sh
+docker compose logs monitor
+docker compose exec monitor python /ops/monitor.py --relatorio AAAA-MM --historico
+```
+
+### Backup e restauração
+
+O serviço `backup` usa as configurações PostgreSQL do Compose, grava os arquivos `.dump` no volume
+`backups` e registra o resultado no log. Após o primeiro backup, aguarda 24 horas desde o último arquivo
+válido. Em caso de falha, registra o erro e tenta de novo depois de um minuto.
+
+```sh
+docker compose logs backup
+docker compose exec backup sh /ops/backup.sh --agora
+docker compose exec backup ls -1 /backups
+docker compose exec backup createdb cgp_restauracao_test
+docker compose exec backup pg_restore --exit-on-error --dbname=cgp_restauracao_test /backups/ARQUIVO.dump
+docker compose exec backup psql --dbname=cgp_restauracao_test -c 'SELECT count(*) FROM public.tabela_gastos;'
+```
+
+O procedimento de validação simulou um backup vencido, observou a geração automática,
+induziu uma falha de conexão e restaurou R$ 123,45 em um banco isolado. O teste do monitor
+registrou indisponibilidade e recuperação do ambiente Compose. A aferição da meta de 95%
+continua mensalmente após implantação.
+
+As tarefas estão no [quadro Trello](https://trello.com/b/EQFx2d39/controle-de-gasto-pessoal-cgp).
