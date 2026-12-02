@@ -9,7 +9,7 @@ os gravados em dados_pessoal.senha.
 import hmac
 import re
 
-from app.database import connect
+from app.database import conexao_operacao as connect
 
 CUSTO_BCRYPT = 12  # padrão usado nas procedures do banco
 CUSTO_MINIMO = 10  # exigido pelo critério de aceite da S1-04

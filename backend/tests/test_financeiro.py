@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import date
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.auth import criar_token
 from app.database import connect, migrate
 from app.main import app
+from app.recorrencias import gerar_lancamentos
 from app.senhas import gerar_hash
 
 
@@ -36,6 +38,7 @@ class FinanceiroTests(unittest.TestCase):
         with connect() as conexao:
             for tabela, campo in (("entradas", "usuario_id"), ("tabela_gastos", "id_dadospessoal"),
                                   ("cartoes", "usuario_id"), ("contas", "usuario_id"),
+                                  ("recorrencias", "usuario_id"),
                                   ("dados_pessoal", "id_dadopessoal")):
                 conexao.execute(f"DELETE FROM public.{tabela} WHERE {campo} = ANY(%s)", (self.ids,))
 
@@ -104,6 +107,35 @@ class FinanceiroTests(unittest.TestCase):
         with self.assertRaises(psycopg.errors.ForeignKeyViolation):
             with connect() as conexao:
                 conexao.execute("INSERT INTO public.cartoes (usuario_id, nome, dia_fechamento, conta_id) VALUES (%s, 'A', 1, %s)", (self.ids[0], conta["id"]))
+
+    def test_recorrencia_mensal_idempotente_e_isolada(self):
+        self.assertEqual(self.client.get("/recorrencias").status_code, 401)
+        self.assertEqual(self.client.post("/recorrencias", json={}).status_code, 401)
+        regra = self.criar("/recorrencias", {
+            "descricao": "Aluguel", "valor": "1250.90", "categoria": "Moradia",
+            "primeiro_vencimento": "2096-01-31",
+        })
+        self.assertEqual(self.client.get("/recorrencias", headers=self.b).json(), [])
+        with connect() as conexao:
+            self.assertEqual(gerar_lancamentos(conexao, date(2096, 4, 1), regra["id"]), 3)
+            self.assertEqual(gerar_lancamentos(conexao, date(2096, 4, 1), regra["id"]), 0)
+        gastos = self.client.get("/gastos", headers=self.a).json()
+        self.assertEqual([gasto["vencimento"] for gasto in gastos], [
+            "2096-04-30", "2096-03-31", "2096-02-29", "2096-01-31",
+        ])
+        for gasto in gastos:
+            self.assertEqual(
+                (gasto["valor"], gasto["categoria"], gasto["origem"], gasto["recorrencia_id"], gasto["data"]),
+                ("1250.90", "Moradia", "recorrente", regra["id"], gasto["vencimento"]),
+            )
+        self.assertEqual(self.client.get("/gastos", headers=self.b).json(), [])
+        rota = f"/gastos/{gastos[0]['id']}"
+        self.assertEqual(self.client.get(rota, headers=self.b).status_code, 404)
+        self.assertEqual(self.client.put(rota, headers=self.b, json=gastos[0]).status_code, 404)
+        self.assertEqual(self.client.delete(rota, headers=self.b).status_code, 404)
+        self.assertEqual(self.client.delete(rota, headers=self.a).status_code, 204)
+        with connect() as conexao:
+            self.assertEqual(gerar_lancamentos(conexao, date(2096, 4, 30), regra["id"]), 0)
 
     def test_validacoes_e_autenticacao(self):
         for rota in ("/entradas", "/gastos", "/contas", "/cartoes"):

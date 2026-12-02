@@ -33,6 +33,17 @@ select:focus-visible { outline: 3px solid #75bfae; outline-offset: 2px; }
 .lista-financeira li { background: white; border: 1px solid #dbe4e7; border-radius: .6rem; padding: 1rem; margin: .75rem 0; overflow-wrap: anywhere; }
 .lista-financeira p { margin: .4rem 0; }
 .acoes-gasto { display: flex; flex-wrap: wrap; gap: .5rem; }
+.totais-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; }
+.totais-resumo dd { margin: .25rem 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.grafico-financeiro { margin-bottom: 1rem; }
+.grafico-financeiro h3 { margin: 0 0 1rem; }
+.grafico-financeiro ul { list-style: none; margin: 0; padding: 0; }
+.grafico-financeiro li { margin: .75rem 0; overflow-wrap: anywhere; }
+.grafico-financeiro li div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; }
+.grafico-financeiro meter { display: block; width: 100%; height: .8rem; accent-color: #176557; }
+.grafico-financeiro .barra-gastos::-webkit-meter-optimum-value { background: #a35f30; }
+.grafico-financeiro .barra-gastos::-moz-meter-bar { background: #a35f30; }
+.mes-grafico { padding-bottom: .75rem; border-bottom: 1px solid #dbe4e7; }
 button { cursor: pointer; }
 .modos button { flex: 1; min-width: 0; min-height: 2.75rem; padding: .6rem; border: 0; border-radius: .4rem; background: transparent; color: #465b68; font-weight: 600; }
 .modos button[aria-pressed="true"] { background: white; color: #176557; box-shadow: 0 1px 4px #172c3d12; }
