@@ -12,8 +12,9 @@ test('recorrência, importação, saldo, agenda e preferência de avisos', async
   await page.getByLabel('E-mail').fill(email)
   await page.getByLabel('Senha', { exact: true }).fill(senha)
   await page.getByRole('button', { name: 'Entrar na conta' }).click()
-  const area = page.getByRole('region', { name: 'Cadastros financeiros' })
-  const abrir = nome => area.getByRole('button', { name: nome, exact: true }).click()
+  const area = page.getByRole('main')
+  const menu = page.getByRole('navigation', { name: 'Menu principal' })
+  const abrir = nome => menu.getByRole('link', { name: nome, exact: true }).click()
 
   await abrir('Despesas recorrentes')
   await area.getByLabel('Descrição', { exact: true }).fill('Aluguel')
@@ -31,7 +32,7 @@ test('recorrência, importação, saldo, agenda e preferência de avisos', async
   await area.getByRole('button', { name: 'Importar gastos' }).click()
   await expect(area.getByText('Importados 1. Duplicados 0. Ignorados 0.')).toBeVisible()
 
-  await abrir('Resumo financeiro')
+  await abrir('Visão geral')
   await area.getByLabel('Mês de referência').fill('2096-01')
   await expect(area.getByText('Saldo líquido')).toBeVisible()
   await expect(area.getByText(/-R\$\s*120,25/)).toBeVisible()

@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import AreaInterna from './AreaInterna'
 import { api, type Token, type Usuario } from './api'
 
@@ -18,8 +18,7 @@ export default function App() {
     setEmail('')
     setErro('')
     setMensagem(aviso)
-    navegar('/login', { replace: true })
-  }, [navegar])
+  }, [])
 
   function trocarModo(novoModo: 'login' | 'cadastro') {
     navegar(novoModo === 'cadastro' ? '/cadastro' : '/login')
@@ -73,16 +72,18 @@ export default function App() {
     }
   }
 
-  if (pagina.pathname === '/app') {
-    return token ? <AreaInterna key={pagina.key} token={token} aoEncerrar={encerrarLocal} />
-      : <Navigate to="/login" replace />
+  if (token) {
+    return <Routes>
+      <Route path="/app/*" element={<AreaInterna token={token} aoEncerrar={encerrarLocal} />} />
+      <Route path="*" element={<Navigate to="/app" replace />} />
+    </Routes>
   }
-  if (token || !['/login', '/cadastro'].includes(pagina.pathname)) {
-    return <Navigate to={token ? '/app' : '/login'} replace />
+  if (!['/login', '/cadastro'].includes(pagina.pathname)) {
+    return <Navigate to="/login" replace />
   }
 
   return (
-    <main>
+    <main className="acesso">
       <header className="marca">
         <span className="simbolo" aria-hidden="true">CGP</span>
         <span>Controle de Gasto Pessoal</span>

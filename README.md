@@ -2,8 +2,10 @@
 
 ## Cadastros financeiros
 
-Após entrar, use as abas **Entradas**, **Gastos**, **Contas bancárias** e **Cartões**.
-Cada aba tem um formulário e a lista dos registros salvos. Nos gastos, também é
+Após entrar, a **Visão geral** mostra o saldo mensal e os gráficos. O menu superior
+abre páginas próprias para **Entradas**, **Gastos**, **Contas bancárias**, **Cartões**,
+**Despesas recorrentes**, **Importação**, **Agenda** e **Avisos de vencimento**.
+Cada página de cadastro tem um formulário e a lista dos registros salvos. Nos gastos, também é
 possível editar e excluir (com confirmação).
 
 - Entradas: descrição, valor e data; conta e cartão são opcionais.
@@ -195,9 +197,9 @@ Os testes da comunicação com a API usam respostas simuladas.
 
 ## Área interna e logout (S1-08)
 
-O frontend tem as rotas `/login`, `/cadastro` e `/app`. A área interna em `/app`
-mostra a identificação da conta e uma navegação inicial. Visitantes são direcionados
-ao login. Antes de exibir os dados, a interface confirma a sessão em `/me`.
+O frontend tem as rotas públicas `/login` e `/cadastro`. O menu da área interna
+abre a visão geral em `/app` e as demais páginas em rotas como `/app/gastos`.
+Visitantes são direcionados ao login. Antes de exibir os dados, a interface confirma a sessão em `/me`.
 
 `POST /logout`, com `Authorization: Bearer <access_token>`, remove a sessão do
 banco e retorna `204`, sem corpo. O token dessa sessão passa a ser rejeitado com
@@ -215,7 +217,7 @@ As telas de cadastro, login e área interna funcionam de 360 px (celular) até d
 
 - **Celular (até 480 px):** uma coluna, botões na largura toda e margens menores.
 - **Tablet (768 px ou mais):** mais espaço interno nos cartões.
-- **Desktop (900 px ou mais):** a área interna usa duas colunas (boas-vindas e dados da conta).
+- No **desktop**, o menu superior permanece visível e os formulários de cadastro ficam ao lado dos registros.
 - Campos, botões e o link do menu têm no mínimo 44 px de altura para facilitar o toque.
 - Nomes e e-mails longos quebram linha em vez de estourar a tela, e não há rolagem horizontal.
 - Os tamanhos usam `rem`, então o layout também se mantém com o texto ampliado no navegador.

@@ -32,35 +32,40 @@ export default function Resumo({ token, versao, aoFalhar }: Props) {
   const maxHistorico = Math.max(1, ...(dados?.historico.flatMap(item => [Number(item.entradas), Number(item.gastos)]) ?? []))
 
   return <>
-    <label htmlFor="mes-resumo">Mês de referência</label>
-    <input id="mes-resumo" type="month" min="1000-01" max="9998-12" value={mes} onChange={evento => setMes(evento.target.value)} />
+    <div className="filtro-periodo">
+      <label htmlFor="mes-resumo">Mês de referência</label>
+      <input id="mes-resumo" type="month" min="1000-01" max="9998-12" value={mes} onChange={evento => setMes(evento.target.value)} />
+    </div>
     {carregando && <p role="status">Carregando resumo…</p>}
-    {!carregando && mes && !dados && <button type="button" onClick={() => setTentativa(valor => valor + 1)}>Tentar novamente</button>}
+    {!carregando && mes && !dados && <button type="button" className="acao-secundaria"
+      onClick={() => setTentativa(valor => valor + 1)}>Tentar novamente</button>}
     {dados?.mes === mes && <>
-      <dl className="totais-resumo cartao">
-        <div><dt>Entradas</dt><dd>{dinheiro(dados.entradas)}</dd></div>
-        <div><dt>Gastos</dt><dd>{dinheiro(dados.gastos)}</dd></div>
-        <div><dt>Saldo líquido</dt><dd>{dinheiro(dados.saldo)}</dd></div>
+      <dl className="totais-resumo">
+        <div className="cartao total-saldo"><dt>Saldo líquido</dt><dd>{dinheiro(dados.saldo)}</dd></div>
+        <div className="cartao total-entradas"><dt>Entradas</dt><dd>{dinheiro(dados.entradas)}</dd></div>
+        <div className="cartao total-gastos"><dt>Gastos</dt><dd>{dinheiro(dados.gastos)}</dd></div>
       </dl>
-      <section className="cartao grafico-financeiro" aria-labelledby="grafico-categorias">
-        <h3 id="grafico-categorias">Gastos por categoria</h3>
-        {dados.categorias.length ? <ul>{dados.categorias.map(item => <li key={item.categoria}>
-          <div><span>{item.categoria}</span><strong>{dinheiro(item.total)}</strong></div>
-          <meter aria-hidden="true" value={Number(item.total)} max={maxCategoria} />
-        </li>)}</ul> : <p>Nenhum gasto no mês selecionado.</p>}
-      </section>
-      <section className="cartao grafico-financeiro" aria-labelledby="grafico-mensal">
-        <h3 id="grafico-mensal">Entradas e gastos nos últimos 12 meses</h3>
-        {maxHistorico === 1 && dados.historico.every(item => Number(item.entradas) === 0 && Number(item.gastos) === 0)
-          ? <p>Nenhum lançamento no período.</p>
-          : <ul>{dados.historico.map(item => <li className="mes-grafico" key={item.mes}>
-            <strong>{item.mes.split('-').reverse().join('/')}</strong>
-            <div><span>Entradas</span><span>{dinheiro(item.entradas)}</span></div>
-            <meter aria-hidden="true" value={Number(item.entradas)} max={maxHistorico} />
-            <div><span>Gastos</span><span>{dinheiro(item.gastos)}</span></div>
-            <meter className="barra-gastos" aria-hidden="true" value={Number(item.gastos)} max={maxHistorico} />
-          </li>)}</ul>}
-      </section>
+      <div className="graficos-painel">
+        <section className="cartao grafico-financeiro" aria-labelledby="grafico-categorias">
+          <h2 id="grafico-categorias">Gastos por categoria</h2>
+          {dados.categorias.length ? <ul>{dados.categorias.map(item => <li key={item.categoria}>
+            <div><span>{item.categoria}</span><strong>{dinheiro(item.total)}</strong></div>
+            <meter aria-hidden="true" value={Number(item.total)} max={maxCategoria} />
+          </li>)}</ul> : <p className="estado-vazio">Nenhum gasto no mês selecionado.</p>}
+        </section>
+        <section className="cartao grafico-financeiro" aria-labelledby="grafico-mensal">
+          <h2 id="grafico-mensal">Entradas e gastos nos últimos 12 meses</h2>
+          {maxHistorico === 1 && dados.historico.every(item => Number(item.entradas) === 0 && Number(item.gastos) === 0)
+            ? <p className="estado-vazio">Nenhum lançamento no período.</p>
+            : <ul>{dados.historico.map(item => <li className="mes-grafico" key={item.mes}>
+              <strong>{item.mes.split('-').reverse().join('/')}</strong>
+              <div><span>Entradas</span><span>{dinheiro(item.entradas)}</span></div>
+              <meter aria-hidden="true" value={Number(item.entradas)} max={maxHistorico} />
+              <div><span>Gastos</span><span>{dinheiro(item.gastos)}</span></div>
+              <meter className="barra-gastos" aria-hidden="true" value={Number(item.gastos)} max={maxHistorico} />
+            </li>)}</ul>}
+        </section>
+      </div>
     </>}
   </>
 }
