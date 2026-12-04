@@ -11,7 +11,7 @@ type Pendente = Omit<Aviso, 'id'> & {
 type Props = { token: string; aoFalhar: (erro: unknown) => void }
 type Preferencia = { antecedencia_dias: number }
 
-export function Agenda({ token, aoFalhar }: Props) {
+export function Agenda({ token, versao, aoFalhar }: Props & { versao: number }) {
   const [mes, setMes] = useState(mesAtual)
   const [agenda, setAgenda] = useState<Pendente[] | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -28,14 +28,17 @@ export function Agenda({ token, aoFalhar }: Props) {
       .catch(erro => { if (!controller.signal.aborted) aoFalhar(erro) })
       .finally(() => { if (!controller.signal.aborted) setCarregando(false) })
     return () => controller.abort()
-  }, [mes, token, aoFalhar, tentativa])
+  }, [mes, token, versao, aoFalhar, tentativa])
 
   return <>
-    <label htmlFor="mes-agenda">Mês de vencimento</label>
-    <input id="mes-agenda" type="month" min="1000-01" max="9998-12" value={mes} onChange={evento => setMes(evento.target.value)} />
+    <div className="filtro-periodo">
+      <label htmlFor="mes-agenda">Mês de vencimento</label>
+      <input id="mes-agenda" type="month" min="1000-01" max="9998-12" value={mes} onChange={evento => setMes(evento.target.value)} />
+    </div>
     {carregando && <p role="status">Carregando agenda…</p>}
-    {!carregando && mes && !agenda && <button type="button" onClick={() => setTentativa(v => v + 1)}>Tentar novamente</button>}
-    {agenda?.length === 0 && <p>Nenhum vencimento no mês selecionado.</p>}
+    {!carregando && mes && !agenda && <button type="button" className="acao-secundaria"
+      onClick={() => setTentativa(v => v + 1)}>Tentar novamente</button>}
+    {agenda?.length === 0 && <p className="cartao estado-vazio">Nenhum vencimento no mês selecionado.</p>}
     {Boolean(agenda?.length) && <ul className="lista-financeira">
       {agenda?.map(item => <li key={item.id ?? ('previsto-' + item.recorrencia_id)}>
         <strong>{dataFormatada(item.vencimento)} · {item.descricao}</strong>
@@ -81,7 +84,7 @@ export function Avisos({ token, aoFalhar, avisos }: Props & { avisos: Aviso[] | 
 
   return <>
     {antecedencia === null
-      ? <button type="button" onClick={() => setTentativa(v => v + 1)}>Carregar preferência</button>
+      ? <button type="button" className="acao-secundaria" onClick={() => setTentativa(v => v + 1)}>Carregar preferência</button>
       : <form className="cartao" onSubmit={salvar} key={antecedencia}>
         <label htmlFor="dias-aviso">Antecedência dos avisos (dias)</label>
         <input id="dias-aviso" name="dias" type="number" min="3" step="1" defaultValue={antecedencia} disabled={salvando}
@@ -90,7 +93,7 @@ export function Avisos({ token, aoFalhar, avisos }: Props & { avisos: Aviso[] | 
         <button type="submit" className="principal" disabled={salvando}>Salvar preferência</button>
         {salvo && <p className="sucesso" role="status">Preferência salva.</p>}
       </form>}
-    {avisos?.length === 0 && <p>Nenhum aviso de vencimento.</p>}
+    {avisos?.length === 0 && <p className="estado-vazio">Nenhum aviso de vencimento.</p>}
     {Boolean(avisos?.length) && <ul className="lista-financeira" aria-label="Avisos ativos">
       {avisos?.map(item => <li key={item.id}>
         <strong>{item.descricao} · {dinheiro(item.valor)}</strong>

@@ -34,7 +34,7 @@ test('cadastrar, entrar e sair da conta', async ({ page }, testInfo) => {
   })
 
   // 1. Sem login, a área interna deve redirecionar para a tela de entrada.
-  await page.goto('/app')
+  await page.goto('/app/gastos')
   await expect(page).toHaveURL(/\/login$/)
   await verificarTela(page, 'login', testInfo)
 
@@ -60,7 +60,8 @@ test('cadastrar, entrar e sair da conta', async ({ page }, testInfo) => {
   await page.getByLabel('Senha', { exact: true }).fill(senha)
   await page.getByRole('button', { name: 'Entrar na conta' }).click()
   await expect(page).toHaveURL(/\/app$/)
-  await expect(page.getByRole('heading', { name: `Olá, ${nome}!` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible()
+  await expect(page.getByText(`Olá, ${nome}!`)).toBeVisible()
   await expect(page.locator('.email-usuario')).toHaveText(email)
   await verificarTela(page, 'area-interna', testInfo)
 
